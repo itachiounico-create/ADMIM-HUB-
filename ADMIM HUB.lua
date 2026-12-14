@@ -1,4 +1,4 @@
-
+return function(Settings, Aimbot, ESP)
 --========================================================
 --                    ADMIM HUB V4
 --             MENU + CONFIGURACOES + CHAT
@@ -1247,3 +1247,4 @@ print("         ADMIM HUB V4")
 print("  MENU + CONFIGURACOES + CHAT")
 print("          CARREGADO!")
 print("================================")
+        end
