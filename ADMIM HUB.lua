@@ -1089,44 +1089,64 @@ end)
 
 MakeDraggable(SearchBar,SearchBar)
 
---========================================================
--- CHAT DO SERVIDOR COM PREFIXO
---========================================================
 
+-- =========================================
+-- CHAT DO SERVIDOR COM PREFIXO PERSONALIZADO
+-- =========================================
+
+local ALLOWED_PREFIXES = {
+    ["/"] = true,
+    [";"] = true,
+    [":"] = true,
+    ["!"] = true,
+    ["?"] = true,
+    ["*"] = true
+}
 
 local function ProcessServerMessage(message)
 
-    if type(message) ~= "string" then return end
-
-    local allowedPrefixes = {
-        ["/"] = true,
-        [";"] = true,
-        [":"] = true,
-        ["!"] = true,
-        ["?"] = true,
-        ["*"] = true
-    }
-
-    local prefix = Settings.Prefix or "!"
-
-    if #prefix ~= 1 or not allowedPrefixes[prefix] then
+    if type(message) ~= "string" then
         return
     end
 
-    if message:sub(1, #prefix) ~= prefix then
+    -- Obtém o único prefixo selecionado nas configurações
+    local prefix = Settings.Prefix
+
+    if type(prefix) ~= "string" then
         return
     end
 
-    local commandText = message:sub(#prefix + 1)
+    -- Valida o prefixo
+    if #prefix ~= 1 or not ALLOWED_PREFIXES[prefix] then
+        return
+    end
 
-    if commandText == "" then return end
+    -- Verifica se a mensagem começa com o prefixo escolhido
+    if message:sub(1, 1) ~= prefix then
+        return
+    end
 
+    -- Remove somente o prefixo escolhido
+    local commandText = message:sub(2):match("^%s*(.-)%s*$")
+
+    if not commandText or commandText == "" then
+        return
+    end
+
+    -- Registra a mensagem recebida
     AddMessage("SERVIDOR", message)
-    ExecuteCommand("/" .. commandText, "Server")
+
+    -- Executa sem adicionar uma barra /
+    ExecuteCommand(commandText, "Server")
+
     RefreshChat()
 
 end
 
+
+-- =========================================
+-- RECEBIMENTO PELO CHAT LEGACY
+-- =========================================
 
 pcall(function()
 
@@ -1136,19 +1156,30 @@ pcall(function()
 
 end)
 
+
+-- =========================================
+-- RECEBIMENTO PELO TEXTCHATSERVICE
+-- =========================================
+
 pcall(function()
 
     TextChatService.MessageReceived:Connect(function(message)
 
-        if not message.TextSource then return end
+        if not message.TextSource then
+            return
+        end
+
+        -- Aceita somente mensagens enviadas pelo próprio jogador
         if message.TextSource.UserId ~= Player.UserId then
             return
         end
 
         ProcessServerMessage(message.Text)
+
     end)
 
 end)
+
 
 --========================================================
 -- PÁGINA DE CONFIGURAÇÕES
