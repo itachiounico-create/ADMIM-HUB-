@@ -1093,25 +1093,40 @@ MakeDraggable(SearchBar,SearchBar)
 -- CHAT DO SERVIDOR COM PREFIXO
 --========================================================
 
+
 local function ProcessServerMessage(message)
 
     if type(message) ~= "string" then return end
 
-    local prefix = Settings.Prefix or "!"
-  if prefix == "" then return end
+    local allowedPrefixes = {
+        ["/"] = true,
+        [";"] = true,
+        [":"] = true,
+        ["!"] = true,
+        ["?"] = true,
+        ["*"] = true
+    }
 
-    if message:sub(1,#prefix) ~= prefix then
+    local prefix = Settings.Prefix or "!"
+
+    if #prefix ~= 1 or not allowedPrefixes[prefix] then
         return
     end
 
-    local commandText = message:sub(#prefix+1)
+    if message:sub(1, #prefix) ~= prefix then
+        return
+    end
+
+    local commandText = message:sub(#prefix + 1)
 
     if commandText == "" then return end
 
-    AddMessage("SERVIDOR",message)
-    ExecuteCommand(commandText,"Server")
+    AddMessage("SERVIDOR", message)
+    ExecuteCommand("/" .. commandText, "Server")
     RefreshChat()
+
 end
+
 
 pcall(function()
 
