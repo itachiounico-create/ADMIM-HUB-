@@ -711,70 +711,187 @@ OpenButton.Parent = GUI
 Corner(OpenButton,100)
 local OpenStroke = AddStroke(OpenButton,RED,1.5,0)
 
---========================================================
--- CHAT E COMANDOS
---========================================================
+
+
+-- =========================================
+-- SISTEMA DE REGISTRO E EXECUÇÃO DE COMANDOS
+-- =========================================
 
 local CommandRegistry = {}
 local ChatMessages = {}
 
-local function AddCommand(name,description,callback)
+-- Remove a barra inicial apenas para identificação interna
+local function NormalizeCommandName(name)
+    name = string.lower((name or ""):match("^%s*(.-)%s*$"))
+    name = name:gsub("^/", "", 1)
+    return name
+end
 
-    CommandRegistry[name:lower()] = {
+local function AddCommand(name, description, callback)
+
+    local key = NormalizeCommandName(name)
+
+    CommandRegistry[key] = {
         Name = name,
         Description = description,
         Callback = callback
     }
+
 end
 
 local function Normalize(text)
     return string.lower((text or ""):match("^%s*(.-)%s*$"))
 end
 
-local function AddMessage(author,message)
+local function AddMessage(author, message)
 
-    table.insert(ChatMessages,{
+    table.insert(ChatMessages, {
         Author = author,
         Message = tostring(message)
     })
 
     if #ChatMessages > 60 then
-        table.remove(ChatMessages,1)
+        table.remove(ChatMessages, 1)
     end
+
 end
 
-local function ExecuteCommand(raw,source)
+local function ExecuteCommand(raw, source)
 
     local text = Normalize(raw)
 
-    if text == "" then return end
-
-    local command = text:match("^([^%s]+)")
-
-    if not command then return end
-
-    local args = text:sub(#command+1):match("^%s*(.*)$") or ""
-
-    local entry = CommandRegistry[command]
-
-    if not entry then
-        AddMessage("ADMIM","Comando não encontrado: "..command)
+    if text == "" then
         return
     end
 
-    local success,result = pcall(function()
-        return entry.Callback(args,source)
+    local command = text:match("^([^%s]+)")
+
+    if not command then
+        return
+    end
+
+    -- Normaliza o nome para aceitar comandos com ou sem /
+    local commandKey = NormalizeCommandName(command)
+
+    local args = text:sub(#command + 1):match("^%s*(.*)$") or ""
+
+    local entry = CommandRegistry[commandKey]
+
+    if not entry then
+        AddMessage("ADMIM", "Comando não encontrado: " .. command)
+        return
+    end
+
+    local success, result = pcall(function()
+        return entry.Callback(args, source)
     end)
 
     if success then
+
         if result then
-            AddMessage("ADMIM",result)
+            AddMessage("ADMIM", result)
         end
+
     else
-        AddMessage("ADMIM","Erro ao executar o comando.")
-        warn("[ADMIM] "..tostring(result))
+
+        AddMessage("ADMIM", "Erro ao executar o comando.")
+        warn("[ADMIM] " .. tostring(result))
+
     end
+
 end
+
+
+-- =========================================
+-- PREFIXOS PERMITIDOS
+-- =========================================
+
+local ALLOWED_PREFIXES = {
+    ["/"] = true,
+    [";"] = true,
+    [":"] = true,
+    ["!"] = true,
+    ["?"] = true,
+    ["*"] = true
+}
+
+
+-- =========================================
+-- COMANDOS DO CHAT DO SERVIDOR
+-- =========================================
+
+local function ProcessServerMessage(message)
+
+    if type(message) ~= "string" then
+        return
+    end
+
+    local prefix = Settings.Prefix
+
+    if type(prefix) ~= "string" then
+        return
+    end
+
+    if #prefix ~= 1 or not ALLOWED_PREFIXES[prefix] then
+        return
+    end
+
+    if message:sub(1, 1) ~= prefix then
+        return
+    end
+
+    -- Remove somente o prefixo selecionado
+    local commandText = message:sub(2):match("^%s*(.-)%s*$")
+
+    if commandText == "" then
+        return
+    end
+
+    AddMessage("SERVIDOR", message)
+
+    -- Não adiciona / ao comando público
+    ExecuteCommand(commandText, "Server")
+
+    RefreshChat()
+
+end
+
+
+-- =========================================
+-- RECEBIMENTO PELO CHAT LEGACY
+-- =========================================
+
+pcall(function()
+
+    Player.Chatted:Connect(function(message)
+        ProcessServerMessage(message)
+    end)
+
+end)
+
+
+-- =========================================
+-- RECEBIMENTO PELO TEXTCHATSERVICE
+-- =========================================
+
+pcall(function()
+
+    TextChatService.MessageReceived:Connect(function(message)
+
+        if not message.TextSource then
+            return
+        end
+
+        if message.TextSource.UserId ~= Player.UserId then
+            return
+        end
+
+        ProcessServerMessage(message.Text)
+
+    end)
+
+end)
+
 
 --========================================================
 -- GALERIA DE IMAGENS
